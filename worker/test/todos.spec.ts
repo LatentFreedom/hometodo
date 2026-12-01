@@ -285,6 +285,22 @@ describe('todo list and pagination', () => {
 		expect(ids(await readPage(''))).toEqual([open.id, waiting.id, other.id].sort());
 	});
 
+	it('finds text in the title or notes with q, case-insensitive and literal', async () => {
+		const project = await createProject();
+		const gutter = await createTodo(project.id, { title: 'Clean the Gutters' });
+		const noted = await createTodo(project.id, { title: 'Call the roofer', notes: 'Ask about the gutter guard' });
+		const percent = await createTodo(project.id, { title: 'Save 50% on paint' });
+		await createTodo(project.id, { title: 'Mow the lawn' });
+
+		const ids = (page: Page) => page.todos.map((todo) => todo.id).sort();
+		expect(ids(await readPage('?q=gutter'))).toEqual([gutter.id, noted.id].sort());
+		expect(ids(await readPage('?q=GUTTER'))).toEqual([gutter.id, noted.id].sort());
+		expect(ids(await readPage(`?q=${encodeURIComponent('50%')}`))).toEqual([percent.id]);
+		expect(ids(await readPage(`?q=${encodeURIComponent('%')}`))).toEqual([percent.id]);
+		expect(ids(await readPage('?q=%20%20'))).toHaveLength(4);
+		expect((await get(`${TODOS}?q=${'x'.repeat(201)}`, adminHeaders())).status).toBe(400);
+	});
+
 	it('hides todos of archived projects unless include_archived=true', async () => {
 		const active = await createProject();
 		const archived = await createProject({ name: 'Example archived' });
@@ -421,6 +437,19 @@ describe('repeating todos', () => {
 		expect((await done(todo.id)).next_todo).not.toBeNull();
 		await patch(`${TODOS}/${todo.id}`, { status: 'open' }, adminHeaders());
 		expect((await done(todo.id)).next_todo).toBeNull();
+		expect(await successors(todo.id)).toBe(1);
+	});
+
+	it('undo (reopen, delete the successor) lets finishing again make a fresh successor', async () => {
+		const project = await createProject();
+		const todo = await createTodo(project.id, { due_date: '2026-10-06', ...WEEKLY });
+		const first = (await done(todo.id)).next_todo as Todo;
+		await patch(`${TODOS}/${todo.id}`, { status: 'open' }, adminHeaders());
+		expect((await del(`${TODOS}/${first.id}`, adminHeaders())).status).toBe(204);
+
+		const second = (await done(todo.id)).next_todo;
+		expect(second).not.toBeNull();
+		expect(second?.id).not.toBe(first.id);
 		expect(await successors(todo.id)).toBe(1);
 	});
 

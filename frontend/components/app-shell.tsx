@@ -2,11 +2,12 @@
 
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Icon, KindIcon, type IconName } from './icons';
 import { QuickAddDialog } from './quick-add';
 import { SummaryProvider, useSummary } from './summary-context';
 import { useTheme } from './theme-provider';
+import { UndoProvider } from './undo-toast';
 
 interface ShellProps {
   children: ReactNode;
@@ -16,16 +17,19 @@ interface ShellProps {
 
 /**
  * The frame around every unlocked page: a quiet sidebar on wide screens and a bottom
- * tab bar on phones, both with the same places (Overview, Contacts, every project) and
+ * tab bar on phones, both with the same places (Overview, Search, Contacts, and on wide
+ * screens every project) and
  * the same "New todo" action. `onChangeKey` and `onClearKey` are owned by
  * access-gate.tsx, the only place that knows the gate state.
  */
 export function AppShell(props: ShellProps) {
   return (
     <SummaryProvider>
-      <Suspense fallback={null}>
-        <Shell {...props} />
-      </Suspense>
+      <UndoProvider>
+        <Suspense fallback={null}>
+          <Shell {...props} />
+        </Suspense>
+      </UndoProvider>
     </SummaryProvider>
   );
 }
@@ -36,6 +40,20 @@ function Shell({ children, onChangeKey, onClearKey }: ShellProps) {
   const [adding, setAdding] = useState(false);
   // On a project page the dialog starts on that project, which is what you almost always want
   const currentProjectId = pathname.startsWith('/project') ? searchParams.get('id') : null;
+  const router = useRouter();
+
+  // "/" jumps to search from anywhere, unless the key is being typed into a field
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
+      event.preventDefault();
+      router.push('/search/');
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [router]);
 
   return (
     <div className="min-h-screen md:flex">
@@ -88,6 +106,14 @@ function Sidebar({
       <div className="flex flex-col gap-0.5">
         <NavLink href="/" icon={<Icon name="overview" />} active={pathname === '/'}>
           Overview
+        </NavLink>
+        <NavLink
+          href="/search/"
+          icon={<Icon name="search" />}
+          active={pathname.startsWith('/search')}
+          trailing={<kbd className="rounded border border-border px-1.5 text-[11px] text-muted-foreground">/</kbd>}
+        >
+          Search
         </NavLink>
         <NavLink href="/contacts/" icon={<Icon name="contact" />} active={pathname.startsWith('/contacts')}>
           Contacts
@@ -142,7 +168,7 @@ function TabBar({ pathname, onAdd, onChangeKey, onClearKey }: { pathname: string
       className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-border bg-background/90 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-md md:hidden"
     >
       {tab('/', 'overview', 'Overview', pathname === '/')}
-      {tab('/contacts/', 'contact', 'Contacts', pathname.startsWith('/contacts'))}
+      {tab('/search/', 'search', 'Search', pathname.startsWith('/search'))}
       <button
         type="button"
         aria-label="New todo"
@@ -151,19 +177,9 @@ function TabBar({ pathname, onAdd, onChangeKey, onClearKey }: { pathname: string
       >
         <Icon name="plus" size={22} strokeWidth={1.75} />
       </button>
-      <ThemeTab />
+      {tab('/contacts/', 'contact', 'Contacts', pathname.startsWith('/contacts'))}
       <SettingsMenu placement="up-end" onChangeKey={onChangeKey} onClearKey={onClearKey} compact />
     </nav>
-  );
-}
-
-function ThemeTab() {
-  const { theme, toggleTheme } = useTheme();
-  return (
-    <button type="button" onClick={toggleTheme} className="flex min-h-11 w-16 flex-col items-center gap-1 text-[11px] text-muted-foreground">
-      <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={22} />
-      {theme === 'dark' ? 'Light' : 'Dark'}
-    </button>
   );
 }
 
@@ -206,7 +222,7 @@ function SettingsMenu({
       {compact ? (
         <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="flex min-h-11 w-16 flex-col items-center gap-1 text-[11px] text-muted-foreground">
           <Icon name="key" size={22} />
-          Key
+          More
         </button>
       ) : (
         <div className="flex items-center gap-1">
@@ -235,6 +251,20 @@ function SettingsMenu({
             placement === 'up-end' ? 'right-0' : 'left-0'
           }`}
         >
+          {compact ? (
+            // The phone tab bar has no room for its own theme button
+            <button
+              type="button"
+              className={item}
+              onClick={() => {
+                setOpen(false);
+                toggleTheme();
+              }}
+            >
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
+              {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            </button>
+          ) : null}
           <button
             type="button"
             className={item}

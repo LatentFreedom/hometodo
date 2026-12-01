@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Icon, KindIcon, type IconName } from '../../components/icons';
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, CARD, INPUT, LABEL } from '../../components/ui';
 import { LinkedText } from '../../components/linked-text';
+import { TODO_RESTORED_EVENT, useUndoDone, type TodoRestored } from '../../components/undo-toast';
 import {
   ApiError,
   clearSavedKey,
@@ -211,6 +212,7 @@ export function TodoClient() {
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [nextTodo, setNextTodo] = useState<Todo | null>(null);
+  const offerUndo = useUndoDone();
 
   // A rejected key mid-session means the key was rotated: drop it and let the gate ask again.
   const handleError = useCallback((err: unknown, fallback: string) => {
@@ -264,6 +266,7 @@ export function TodoClient() {
       try {
         const { todo: saved, next_todo: next } = await updateTodo(todo.id, changes);
         if (next) setNextTodo(next);
+        offerUndo(todo.status, saved, next);
         if (changes.project_id) {
           router.push(`/project/?id=${encodeURIComponent(saved.project_id)}`);
           return;
@@ -276,8 +279,20 @@ export function TodoClient() {
         setBusy(false);
       }
     },
-    [todo, handleError, router],
+    [todo, handleError, router, offerUndo],
   );
+
+  // The undo toast lives in the shell; when it puts this todo back, show the old status
+  useEffect(() => {
+    const onRestored = (event: Event) => {
+      const { todo: restored, removedId } = (event as CustomEvent<TodoRestored>).detail;
+      if (restored.id !== id) return;
+      setTodo(restored);
+      setNextTodo((current) => (current && current.id === removedId ? null : current));
+    };
+    window.addEventListener(TODO_RESTORED_EVENT, onRestored);
+    return () => window.removeEventListener(TODO_RESTORED_EVENT, onRestored);
+  }, [id]);
 
   async function remove() {
     if (!todo) return;

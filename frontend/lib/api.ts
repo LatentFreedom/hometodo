@@ -206,6 +206,26 @@ export function fetchTodos(projectId: string): Promise<{ todos: Todo[]; next_cur
   return apiJson(`/api/v1/todos?${query.toString()}`);
 }
 
+/** Todos whose title or notes contain the text, across every project and status. */
+export function searchTodos(text: string): Promise<{ todos: Todo[]; next_cursor: string | null }> {
+  const query = new URLSearchParams({ q: text, limit: '200' });
+  return apiJson(`/api/v1/todos?${query.toString()}`);
+}
+
+/** Every todo, walking the pages; the quick-add suggestion learns from them. */
+export async function fetchAllTodos(): Promise<Todo[]> {
+  const all: Todo[] = [];
+  let cursor: string | null = null;
+  do {
+    const query = new URLSearchParams({ limit: '200' });
+    if (cursor) query.set('cursor', cursor);
+    const page: { todos: Todo[]; next_cursor: string | null } = await apiJson(`/api/v1/todos?${query.toString()}`);
+    all.push(...page.todos);
+    cursor = page.next_cursor;
+  } while (cursor);
+  return all;
+}
+
 export interface TodoInput {
   project_id: string;
   title: string;

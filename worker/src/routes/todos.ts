@@ -129,11 +129,20 @@ function spawnNext(env: Env, finished: TodoRow): Promise<TodoRow | null> {
 	return insertNextOccurrence(env.DB, finished, nextDueDate(rule, finished.due_date, todayIn(env.HOME_TZ)));
 }
 
+/** q is trimmed; blank means no filter, and a cap keeps a pasted essay out of a LIKE scan. */
+function parseSearch(raw: string | undefined): string | null {
+	const text = raw?.trim() ?? '';
+	if (text === '') return null;
+	if (text.length > 200) throw badRequest('q must be 200 characters or fewer', 'q');
+	return text;
+}
+
 /**
  * Keyset pagination in creation order. `next_cursor` is null on the last page.
  * Todos of archived projects are hidden unless include_archived=true, and deleted todos
  * unless include_deleted=true. updated_since narrows to rows changed at or after a stamp,
- * which is how a replica pulls only what moved since its last sync.
+ * which is how a replica pulls only what moved since its last sync. q finds text in the
+ * title or notes.
  */
 todoRoutes.get('/', async (c) => {
 	const limit = parseLimit(c.req.query('limit'));
@@ -141,6 +150,7 @@ todoRoutes.get('/', async (c) => {
 		projectId: c.req.query('project_id') ?? null,
 		status: parseEnumQuery('status', c.req.query('status'), TODO_STATUSES),
 		contactId: c.req.query('contact_id') ?? null,
+		search: parseSearch(c.req.query('q')),
 		includeArchived: parseFlag('include_archived', c.req.query('include_archived')),
 		includeDeleted: parseFlag('include_deleted', c.req.query('include_deleted')),
 		updatedSince: parseStamp('updated_since', c.req.query('updated_since')),

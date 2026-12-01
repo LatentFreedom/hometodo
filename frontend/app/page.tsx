@@ -4,7 +4,9 @@ import { useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ApiError, createProject, updateTodo, type ProjectKind, type SummaryProject, type SummaryTodo } from '../lib/api';
 import { Icon, KIND_LABELS, KindIcon } from '../components/icons';
+import { QuickAddBar } from '../components/quick-add';
 import { useSummary } from '../components/summary-context';
+import { useUndoDone } from '../components/undo-toast';
 import { BUTTON_PRIMARY, BUTTON_QUIET, CARD, DISPLAY_H1, DISPLAY_H2, INPUT, LABEL } from '../components/ui';
 import { isOverdue, relativeDue, todayLocal } from '../lib/todo-format';
 
@@ -23,13 +25,15 @@ type UpcomingTodo = SummaryTodo & { project: SummaryProject };
 
 function ComingUpRow({ todo, onDone }: { todo: UpcomingTodo; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
+  const offerUndo = useUndoDone();
   const overdue = isOverdue(todo);
   const waiting = todo.status === 'waiting';
 
   async function markDone() {
     setBusy(true);
     try {
-      await updateTodo(todo.id, { status: 'done' });
+      const { todo: saved, next_todo: next } = await updateTodo(todo.id, { status: 'done' });
+      offerUndo(todo.status, saved, next);
       onDone();
     } catch {
       setBusy(false);
@@ -205,6 +209,8 @@ export default function HomePage() {
 
         {projects !== null ? (
           <>
+            <QuickAddBar />
+
             <section aria-label="At a glance" className="grid grid-cols-3 border-y border-border">
               {[
                 { value: openTotal, label: 'Open', danger: false },

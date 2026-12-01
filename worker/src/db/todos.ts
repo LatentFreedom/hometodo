@@ -56,6 +56,8 @@ export interface TodoFilter {
 	projectId: string | null;
 	status: TodoStatus | null;
 	contactId: string | null;
+	// Text to find in the title or notes, matched case-insensitively
+	search: string | null;
 	includeArchived: boolean;
 	// Deleted rows and an updated_at floor exist for the sync pull; normal reads use neither
 	includeDeleted: boolean;
@@ -98,6 +100,12 @@ export async function listTodos(db: D1Database, filter: TodoFilter): Promise<Tod
 	if (filter.contactId !== null) {
 		conditions.push('t.contact_id = ?');
 		values.push(filter.contactId);
+	}
+	if (filter.search !== null) {
+		// The text is a literal, so % and _ typed by the user must not act as wildcards
+		const pattern = `%${filter.search.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+		conditions.push("(t.title LIKE ? ESCAPE '\\' OR t.notes LIKE ? ESCAPE '\\')");
+		values.push(pattern, pattern);
 	}
 	if (!filter.includeArchived) conditions.push('p.archived_at IS NULL');
 	if (!filter.includeDeleted) conditions.push('t.deleted_at IS NULL');
@@ -228,10 +236,17 @@ export function updateTodo(db: D1Database, id: string, changes: Record<string, V
 	return updateRow<TodoRow>(db, 'todos', id, assignments);
 }
 
-/** Soft delete: the row stays, stamped, so a replica sees the delete on its next pull. */
+/**
+ * Soft delete: the row stays, stamped, so a replica sees the delete on its next pull.
+ * recurs_from_id is released, because the unique index would otherwise let a deleted
+ * successor block the next one: undoing a "done" deletes the successor it made, and
+ * finishing the todo again must make a fresh one.
+ */
 export async function deleteTodo(db: D1Database, id: string): Promise<boolean> {
 	const result = await db
-		.prepare('UPDATE todos SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL')
+		.prepare(
+			'UPDATE todos SET deleted_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP, recurs_from_id = NULL WHERE id = ? AND deleted_at IS NULL',
+		)
 		.bind(id)
 		.run();
 	return result.meta.changes > 0;

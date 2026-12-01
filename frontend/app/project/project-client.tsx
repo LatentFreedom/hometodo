@@ -18,6 +18,7 @@ import {
 import { Icon, KIND_LABELS, KindIcon, type IconName } from '../../components/icons';
 import { TODO_CREATED_EVENT } from '../../components/quick-add';
 import { useSummary } from '../../components/summary-context';
+import { TODO_RESTORED_EVENT, useUndoDone, type TodoRestored } from '../../components/undo-toast';
 import { CARD, DISPLAY_H1 } from '../../components/ui';
 import { describeRepeat, formatCost, isOverdue, notesPreview, relativeDue } from '../../lib/todo-format';
 
@@ -124,6 +125,7 @@ function TodoRow({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const offerUndo = useUndoDone();
 
   const setStatus = useCallback(
     async (status: TodoStatus) => {
@@ -132,13 +134,14 @@ function TodoRow({
       try {
         const { todo: saved, next_todo: next } = await updateTodo(todo.id, { status });
         onChange(saved, next);
+        offerUndo(todo.status, saved, next);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Could not save the todo.');
       } finally {
         setBusy(false);
       }
     },
-    [todo.id, onChange],
+    [todo.id, todo.status, onChange, offerUndo],
   );
 
   const href = `/todo/?id=${encodeURIComponent(todo.id)}`;
@@ -261,6 +264,16 @@ export function ProjectClient() {
     window.addEventListener(TODO_CREATED_EVENT, onCreated);
     return () => window.removeEventListener(TODO_CREATED_EVENT, onCreated);
   }, [id]);
+
+  // An undone "done" puts the todo back and takes away the next occurrence it made
+  useEffect(() => {
+    const onRestored = (event: Event) => {
+      const { todo: restored, removedId } = (event as CustomEvent<TodoRestored>).detail;
+      setTodos((current) => (current ?? []).filter((todo) => todo.id !== removedId).map((todo) => (todo.id === restored.id ? restored : todo)));
+    };
+    window.addEventListener(TODO_RESTORED_EVENT, onRestored);
+    return () => window.removeEventListener(TODO_RESTORED_EVENT, onRestored);
+  }, []);
 
   // Finishing a repeating todo also returns the next occurrence, so it shows without a reload
   const onTodoChanged = useCallback(

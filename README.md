@@ -340,11 +340,13 @@ Rules the API enforces:
 - When a todo with a rule moves to `done` (or is created already `done`), the server
   makes the next open todo with the same fields and rule and `recurs_from_id` set, and
   returns it as `next_todo`; otherwise `next_todo` is `null`. A todo gets at most one
-  successor, so reopening and finishing it again makes nothing new. The successor
+  successor, so reopening and finishing it again makes nothing new, unless that
+  successor was deleted first (which is what the site's Undo does). The successor
   does not copy `remind_at`; its reminder falls back to its own due date. It does copy
   `due_time`, `place_id`, and `place_trigger`.
 
-`GET /api/v1/todos` takes `project_id`, `status`, and `contact_id` filters, and hides
+`GET /api/v1/todos` takes `project_id`, `status`, and `contact_id` filters, plus `q`
+to find text in the title or notes (case-insensitive, up to 200 characters), and hides
 todos of archived projects unless `include_archived=true`. It returns
 `{"todos": [...], "next_cursor": "..."}`: pass `limit` (1 to 200, default 50) and send
 `next_cursor` back as `cursor` for the next page. `next_cursor` is `null` on the last
@@ -357,7 +359,7 @@ signup, or session route.
 
 ```
 frontend/            Next.js static export behind a key gate
-  app/               The pages: overview, project, todo, contacts
+  app/               The pages: overview, search, project, todo, contacts
   components/        The access gate, the shell (sidebar and tab bar), and the icons
   lib/api.ts         API calls; attaches the saved key
 worker/
