@@ -1,8 +1,8 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { ApiError, createProject, updateTodo, type ProjectKind, type SummaryProject, type SummaryTodo } from '../lib/api';
+import { ApiError, createProject, fetchProjects, updateTodo, type Project, type ProjectKind, type SummaryProject, type SummaryTodo } from '../lib/api';
 import { Icon, KIND_LABELS, KindIcon } from '../components/icons';
 import { QuickAddBar } from '../components/quick-add';
 import { useSummary } from '../components/summary-context';
@@ -177,6 +177,48 @@ function NewProjectCard() {
   );
 }
 
+/** A quiet link under the grid; the list is fetched again whenever the summary changes, so an archive shows up here. */
+function ArchivedProjects() {
+  const { projects: active } = useSummary();
+  const [archived, setArchived] = useState<Project[]>([]);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchProjects({ includeArchived: true })
+      .then(({ projects }) => {
+        if (!cancelled) setArchived(projects.filter((project) => project.archived_at !== null));
+      })
+      .catch(() => {
+        // The link is a convenience; a failed load just hides it.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [active]);
+
+  if (archived.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      <button type="button" aria-expanded={open} className={`${BUTTON_QUIET} self-start`} onClick={() => setOpen((current) => !current)}>
+        Archived projects ({archived.length})
+      </button>
+      {open ? (
+        <ul className={CARD}>
+          {archived.map((project) => (
+            <li key={project.id} className="border-b border-divider last:border-b-0">
+              <Link href={`/project/?id=${encodeURIComponent(project.id)}`} className="flex min-h-11 items-center gap-3 px-4 py-3 hover:text-accent sm:px-5">
+                <KindIcon kind={project.kind} size={16} />
+                <span className="min-w-0 flex-1 truncate">{project.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 export default function HomePage() {
   const { projects, error, refresh } = useSummary();
   const now = new Date();
@@ -244,6 +286,7 @@ export default function HomePage() {
                 ))}
                 <NewProjectCard />
               </div>
+              <ArchivedProjects />
             </section>
           </>
         ) : null}

@@ -189,12 +189,20 @@ export function fetchSummary(): Promise<{ projects: SummaryProject[] }> {
   return apiJson('/api/v1/summary');
 }
 
-export function fetchProjects(): Promise<{ projects: Project[] }> {
-  return apiJson('/api/v1/projects');
+export function fetchProjects(options: { includeArchived?: boolean } = {}): Promise<{ projects: Project[] }> {
+  return apiJson(`/api/v1/projects${options.includeArchived ? '?include_archived=true' : ''}`);
 }
 
 export function fetchProject(id: string): Promise<{ project: Project }> {
   return apiJson(`/api/v1/projects/${encodeURIComponent(id)}`);
+}
+
+/** Archiving and restoring go through `archived`; the server sets the timestamp. */
+export function updateProject(
+  id: string,
+  changes: { name?: string; kind?: ProjectKind; archived?: boolean },
+): Promise<{ project: Project }> {
+  return apiJson(`/api/v1/projects/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) });
 }
 
 export function createProject(input: { name: string; kind: ProjectKind }): Promise<{ project: Project }> {

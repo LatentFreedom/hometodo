@@ -27,7 +27,7 @@ export function QuickAddDialog({ open, defaultProjectId, onClose }: { open: bool
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const suggestions = useProjectSuggestions(title, open);
-  const projectId = picked || defaultProjectId ? pickedId : (suggestions[0]?.id ?? pickedId);
+  const projectId = picked || (defaultProjectId && projects?.some((project) => project.id === defaultProjectId)) ? pickedId : (suggestions[0]?.id ?? pickedId);
   const pick = (id: string) => {
     setPickedId(id);
     setPicked(true);
@@ -37,7 +37,9 @@ export function QuickAddDialog({ open, defaultProjectId, onClose }: { open: bool
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
-      setPickedId(defaultProjectId ?? projects?.[0]?.id ?? '');
+      // The page's project may be archived, so it is missing from the summary: fall back to a visible one
+      const visibleDefault = projects?.some((project) => project.id === defaultProjectId) ? defaultProjectId : null;
+      setPickedId(visibleDefault ?? projects?.[0]?.id ?? '');
       setPicked(false);
       setTitle('');
       setDueDate('');

@@ -10,9 +10,11 @@ import {
   fetchProject,
   fetchRemainingTodos,
   fetchTodos,
+  updateProject,
   updateTodo,
   type Contact,
   type Project,
+  type ProjectKind,
   type Todo,
   type TodoStatus,
 } from '../../lib/api';
@@ -20,7 +22,7 @@ import { Icon, KIND_LABELS, KindIcon, type IconName } from '../../components/ico
 import { TODO_CREATED_EVENT } from '../../components/quick-add';
 import { useSummary } from '../../components/summary-context';
 import { TODO_RESTORED_EVENT, useUndoDone, type TodoRestored } from '../../components/undo-toast';
-import { CARD, DISPLAY_H1 } from '../../components/ui';
+import { BUTTON_PRIMARY, BUTTON_QUIET, BUTTON_SECONDARY, CARD, DISPLAY_H1, INPUT } from '../../components/ui';
 import { describeRepeat, formatCost, isOverdue, notesPreview, relativeDue } from '../../lib/todo-format';
 
 // A done todo stays visible for this long, then disappears from the Done tab
@@ -66,6 +68,8 @@ function contactName(contacts: Contact[], contactId: string | null): string | nu
   if (!contactId) return null;
   return contacts.find((contact) => contact.id === contactId)?.name ?? null;
 }
+
+const KIND_OPTIONS: ProjectKind[] = ['house', 'car', 'family', 'admin', 'networking', 'other'];
 
 const COMPACT_INPUT = 'min-h-11 rounded-xl border border-border bg-input px-3 text-sm text-foreground focus:border-accent';
 
@@ -145,10 +149,13 @@ function TodoRow({
   todo,
   contacts,
   onChange,
+  readOnly = false,
 }: {
   todo: Todo;
   contacts: Contact[];
   onChange: (todo: Todo, next: Todo | null) => void;
+  /** An archived project's todos stay visible but cannot change until it is restored. */
+  readOnly?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -184,7 +191,7 @@ function TodoRow({
     <li className="flex items-start gap-3.5 border-b border-divider px-4 py-4 last:border-b-0 sm:px-5">
       <button
         type="button"
-        disabled={busy}
+        disabled={busy || readOnly}
         aria-label={done ? `Reopen "${todo.title}"` : `Mark "${todo.title}" done`}
         onClick={() => void setStatus(done ? 'open' : 'done')}
         className={`group inline-flex h-7 w-7 shrink-0 items-center justify-center disabled:opacity-50 ${
@@ -222,7 +229,7 @@ function TodoRow({
       {!done ? (
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || readOnly}
           onClick={() => void setStatus(waiting ? 'open' : 'waiting')}
           className="hidden min-h-9 shrink-0 gap-1.5 rounded-full px-3 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 sm:inline-flex sm:items-center"
         >
@@ -241,6 +248,11 @@ export function ProjectClient() {
   const rawId = searchParams.get('id');
   const id = rawId && rawId.trim() !== '' ? rawId : null;
   const { refresh } = useSummary();
+  const [editing, setEditing] = useState(false);
+  const [draftName, setDraftName] = useState('');
+  const [draftKind, setDraftKind] = useState<ProjectKind>('other');
+  const [projectBusy, setProjectBusy] = useState(false);
+  const [projectError, setProjectError] = useState<string | null>(null);
   const [project, setProject] = useState<Project | null>(null);
   const [todos, setTodos] = useState<Todo[] | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -268,6 +280,8 @@ export function ProjectClient() {
     setMoreCursor(null);
     setShowOlder(false);
     setOlderBusy(false);
+    setEditing(false);
+    setProjectError(null);
     /* eslint-enable react-hooks/set-state-in-effect */
     Promise.all([fetchProject(id), fetchTodos(id), fetchContacts()])
       .then(([projectResult, todosResult, contactsResult]) => {
@@ -358,6 +372,44 @@ export function ProjectClient() {
     }
   };
 
+  const archived = project?.archived_at != null;
+
+  // One writer for rename, kind, archive and restore; the summary refresh is what moves the sidebar
+  async function saveProject(changes: { name?: string; kind?: ProjectKind; archived?: boolean }): Promise<boolean> {
+    if (!id) return false;
+    setProjectBusy(true);
+    setProjectError(null);
+    try {
+      const { project: saved } = await updateProject(id, changes);
+      setProject(saved);
+      refresh();
+      return true;
+    } catch (err) {
+      setProjectError(err instanceof ApiError ? err.message : 'Could not save the project.');
+      return false;
+    } finally {
+      setProjectBusy(false);
+    }
+  }
+
+  function startEditing() {
+    if (!project) return;
+    setDraftName(project.name);
+    setDraftKind(project.kind);
+    setProjectError(null);
+    setEditing(true);
+  }
+
+  async function onSaveEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (await saveProject({ name: draftName, kind: draftKind })) setEditing(false);
+  }
+
+  async function onArchive() {
+    if (!project || !window.confirm(`Archive "${project.name}"? It leaves the sidebar and overview, and you can restore it later from the overview.`)) return;
+    await saveProject({ archived: true });
+  }
+
   if (!id || notFound) {
     return (
       <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-12 sm:px-8">
@@ -389,11 +441,60 @@ export function ProjectClient() {
           <span className="inline-flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
             {project ? <KindIcon kind={project.kind} size={30} /> : null}
           </span>
-          <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h1 className={`${DISPLAY_H1} break-words`}>{project ? project.name : ' '}</h1>
             {project && project.name !== KIND_LABELS[project.kind] ? <p className="text-[13px] text-muted-foreground">{KIND_LABELS[project.kind]}</p> : null}
           </div>
         </header>
+
+        {project && !editing && !archived ? (
+          <div className="-mt-4 flex flex-wrap items-center gap-x-5 gap-y-1">
+            <button type="button" className={BUTTON_QUIET} onClick={startEditing}>
+              Edit name and kind
+            </button>
+            <button type="button" className={BUTTON_QUIET} disabled={projectBusy} onClick={() => void onArchive()}>
+              Archive
+            </button>
+          </div>
+        ) : null}
+
+        {project && editing ? (
+          <form onSubmit={(event) => void onSaveEdit(event)} className={`${CARD} flex flex-col gap-4 p-5`}>
+            <label className="flex flex-col gap-2">
+              <span className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">Name</span>
+              <input className={INPUT} value={draftName} onChange={(event) => setDraftName(event.target.value)} autoFocus />
+            </label>
+            <label className="flex flex-col gap-2">
+              <span className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">Kind</span>
+              <select className={INPUT} value={draftKind} onChange={(event) => setDraftKind(event.target.value as ProjectKind)}>
+                {KIND_OPTIONS.map((option) => (
+                  <option key={option} value={option}>
+                    {KIND_LABELS[option]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-center gap-4">
+              <button type="submit" className={BUTTON_PRIMARY} disabled={projectBusy}>
+                {projectBusy ? 'Saving...' : 'Save'}
+              </button>
+              <button type="button" className={BUTTON_QUIET} disabled={projectBusy} onClick={() => setEditing(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : null}
+
+        {archived ? (
+          <div role="status" className={`${CARD} flex flex-wrap items-center justify-between gap-3 p-4 sm:px-5`}>
+            <p className="text-sm text-muted-foreground">This project is archived. Its todos are read-only until you restore it.</p>
+            <button type="button" className={BUTTON_SECONDARY} disabled={projectBusy} onClick={() => void saveProject({ archived: false })}>
+              {projectBusy ? 'Restoring...' : 'Restore'}
+            </button>
+          </div>
+        ) : null}
+
+        {projectError ? <p className="text-sm text-danger">{projectError}</p> : null}
 
         {error ? <p className="text-sm text-danger">{error}</p> : null}
 
@@ -415,7 +516,7 @@ export function ProjectClient() {
         </div>
 
         <div className={CARD}>
-          {project ? (
+          {project && !archived ? (
             <AddTodoForm
               contacts={contacts}
               busy={addBusy}
@@ -443,7 +544,7 @@ export function ProjectClient() {
           {todos !== null && shown.length > 0 ? (
             <ul>
               {shown.map((todo) => (
-                <TodoRow key={todo.id} todo={todo} contacts={contacts} onChange={onTodoChanged} />
+                <TodoRow key={todo.id} todo={todo} contacts={contacts} onChange={onTodoChanged} readOnly={archived} />
               ))}
             </ul>
           ) : null}
@@ -468,7 +569,7 @@ export function ProjectClient() {
                   <h2 className="border-t border-divider px-4 pb-1 pt-4 text-[13px] font-medium text-muted-foreground sm:px-5">{group.label}</h2>
                   <ul>
                     {group.todos.map((todo) => (
-                      <TodoRow key={todo.id} todo={todo} contacts={contacts} onChange={onTodoChanged} />
+                      <TodoRow key={todo.id} todo={todo} contacts={contacts} onChange={onTodoChanged} readOnly={archived} />
                     ))}
                   </ul>
                 </section>
