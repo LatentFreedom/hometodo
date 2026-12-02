@@ -40,6 +40,23 @@ function isRecentlyDone(todo: Todo): boolean {
 
 const EARLIER = 'Earlier';
 
+/** Spent: done todos with a cost finished in the given year. Expected: open and waiting todos with a cost. */
+export function costTotals(todos: Todo[], year: number, partial: boolean): { spent: number; expected: number; partial: boolean } {
+  let spent = 0;
+  let expected = 0;
+  for (const todo of todos) {
+    if (todo.cost_cents === null) continue;
+    if (todo.status === 'done') {
+      // The API stamps UTC as 'YYYY-MM-DD HH:MM:SS'; without the Z the browser would read it as local time
+      const completed = todo.completed_at ? new Date(`${todo.completed_at.replace(' ', 'T')}${/[zZ]|[+-]\d\d:?\d\d$/.test(todo.completed_at) ? '' : 'Z'}`) : null;
+      if (completed && !Number.isNaN(completed.getTime()) && completed.getFullYear() === year) spent += todo.cost_cents;
+    } else {
+      expected += todo.cost_cents;
+    }
+  }
+  return { spent, expected, partial };
+}
+
 function monthLabel(todo: Todo): string {
   const completed = todo.completed_at ? new Date(todo.completed_at) : null;
   if (!completed || Number.isNaN(completed.getTime())) return EARLIER;
@@ -264,6 +281,8 @@ export function ProjectClient() {
   const [moreCursor, setMoreCursor] = useState<string | null>(null);
   const [showOlder, setShowOlder] = useState(false);
   const [olderBusy, setOlderBusy] = useState(false);
+  // A todo with no cost counts as nothing. A partial page only gives a lower bound.
+  const totals = useMemo(() => costTotals(todos ?? [], new Date().getFullYear(), moreCursor !== null), [todos, moreCursor]);
 
   // The id travels in the query string (/project/?id=<id>): this is a static export,
   // so one pre-rendered page serves every project. The sidebar moves between projects
@@ -497,6 +516,23 @@ export function ProjectClient() {
         {projectError ? <p className="text-sm text-danger">{projectError}</p> : null}
 
         {error ? <p className="text-sm text-danger">{error}</p> : null}
+
+        {totals.spent > 0 || totals.expected > 0 ? (
+          <dl className="flex flex-wrap gap-x-10 gap-y-2 text-[13px]">
+            {totals.spent > 0 ? (
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-muted-foreground">Spent this year</dt>
+                <dd className="font-medium lining-nums">{totals.partial ? 'At least ' : ''}{formatCost(totals.spent)}</dd>
+              </div>
+            ) : null}
+            {totals.expected > 0 ? (
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-muted-foreground">Expected</dt>
+                <dd className="font-medium lining-nums">{totals.partial ? 'At least ' : ''}{formatCost(totals.expected)}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
 
         <div role="tablist" aria-label="Status" className="flex gap-1 self-start rounded-full bg-muted p-1">
           {tabs.map((option) => (

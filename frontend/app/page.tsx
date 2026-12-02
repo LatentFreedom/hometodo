@@ -8,7 +8,7 @@ import { QuickAddBar } from '../components/quick-add';
 import { useSummary } from '../components/summary-context';
 import { useUndoDone } from '../components/undo-toast';
 import { BUTTON_PRIMARY, BUTTON_QUIET, CARD, DISPLAY_H1, DISPLAY_H2, INPUT, LABEL } from '../components/ui';
-import { isOverdue, relativeDue, todayLocal } from '../lib/todo-format';
+import { formatCost, isOverdue, relativeDue, todayLocal } from '../lib/todo-format';
 
 const KIND_OPTIONS: ProjectKind[] = ['house', 'car', 'family', 'admin', 'networking', 'other'];
 const COMING_UP_LIMIT = 6;
@@ -115,7 +115,7 @@ function NewProjectCard() {
     setError(null);
     try {
       const { project } = await createProject({ name: trimmed, kind });
-      addProject({ id: project.id, name: project.name, kind: project.kind, open_count: 0, waiting_count: 0, done_count: 0, soonest_due: [] });
+      addProject({ id: project.id, name: project.name, kind: project.kind, open_count: 0, waiting_count: 0, done_count: 0, spent_year_cents: 0, soonest_due: [] });
       setName('');
       setKind('house');
       setOpen(false);
@@ -223,7 +223,7 @@ export default function HomePage() {
   const { projects, error, refresh } = useSummary();
   const now = new Date();
 
-  const { upcoming, openTotal, waitingTotal, overdueTotal } = useMemo(() => {
+  const { upcoming, openTotal, waitingTotal, overdueTotal, spentTotal } = useMemo(() => {
     const list = projects ?? [];
     const today = todayLocal();
     const due: UpcomingTodo[] = list.flatMap((project) => project.soonest_due.map((todo) => ({ ...todo, project })));
@@ -232,6 +232,7 @@ export default function HomePage() {
       upcoming: due.slice(0, COMING_UP_LIMIT),
       openTotal: list.reduce((sum, project) => sum + project.open_count, 0),
       waitingTotal: list.reduce((sum, project) => sum + project.waiting_count, 0),
+      spentTotal: list.reduce((sum, project) => sum + project.spent_year_cents, 0),
       // The summary carries each project's five soonest-due todos, so this counts what it can see
       overdueTotal: due.filter((todo) => isOverdue(todo, today)).length,
     };
@@ -253,11 +254,12 @@ export default function HomePage() {
           <>
             <QuickAddBar />
 
-            <section aria-label="At a glance" className="grid grid-cols-3 border-y border-border">
+            <section aria-label="At a glance" className={`grid border-y border-border ${spentTotal > 0 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
               {[
                 { value: openTotal, label: 'Open', danger: false },
                 { value: waitingTotal, label: 'Waiting on others', danger: false },
                 { value: overdueTotal, label: 'Overdue', danger: overdueTotal > 0 },
+                ...(spentTotal > 0 ? [{ value: formatCost(spentTotal) ?? '', label: 'Spent this year', danger: false }] : []),
               ].map((stat, index) => (
                 <div key={stat.label} className={`flex flex-col gap-1 py-5 ${index > 0 ? 'border-l border-border pl-4 sm:pl-6' : ''}`}>
                   <span className={`font-display text-[40px] font-medium leading-none lining-nums ${stat.danger ? 'text-danger' : ''}`}>{stat.value}</span>

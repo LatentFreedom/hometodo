@@ -10,7 +10,7 @@ export const summaryRoutes = new Hono<{ Bindings: Env }>();
  * the caller is another app, and the summary carries only what a glance needs.
  */
 summaryRoutes.get('/', async (c) => {
-	const { counts, soonest } = await readSummary(c.env.DB);
+	const { counts, soonest } = await readSummary(c.env.DB, c.env.HOME_TZ);
 	const projects = counts.map((project) => ({
 		id: project.id,
 		name: project.name,
@@ -18,6 +18,7 @@ summaryRoutes.get('/', async (c) => {
 		open_count: project.open_count,
 		waiting_count: project.waiting_count,
 		done_count: project.done_count,
+		spent_year_cents: project.spent_year_cents,
 		soonest_due: soonest
 			.filter((todo) => todo.project_id === project.id)
 			.map((todo) => ({ id: todo.id, title: todo.title, status: todo.status, due_date: todo.due_date })),

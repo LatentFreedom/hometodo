@@ -151,6 +151,7 @@ export interface SummaryProject {
   open_count: number;
   waiting_count: number;
   done_count: number;
+  spent_year_cents: number;
   soonest_due: SummaryTodo[];
 }
 

@@ -1,3 +1,4 @@
+import { todayIn } from '../lib/repeat';
 import type { ProjectKind, TodoStatus } from '../lib/validate';
 
 /**
@@ -14,6 +15,7 @@ export interface SummaryCountRow {
 	open_count: number;
 	waiting_count: number;
 	done_count: number;
+	spent_year_cents: number;
 }
 
 export interface SummaryTodoRow {
@@ -26,8 +28,18 @@ export interface SummaryTodoRow {
 
 export const SOONEST_DUE_PER_PROJECT = 5;
 
-export async function readSummary(db: D1Database): Promise<{ counts: SummaryCountRow[]; soonest: SummaryTodoRow[] }> {
-	const [counts, soonest] = await db.batch([
+/** The calendar year a completed_at stamp (UTC, as SQLite writes it) falls in, in the owner's zone. */
+export function yearIn(timeZone: string, completedAt: string): number | null {
+	const instant = new Date(`${completedAt.replace(' ', 'T')}Z`);
+	if (Number.isNaN(instant.getTime())) return null;
+	return Number(todayIn(timeZone, instant).slice(0, 4));
+}
+
+export async function readSummary(
+	db: D1Database,
+	timeZone: string,
+): Promise<{ counts: SummaryCountRow[]; soonest: SummaryTodoRow[] }> {
+	const [counts, soonest, costed] = await db.batch([
 		db.prepare(
 			`SELECT p.id, p.name, p.kind,
 			        COALESCE(SUM(t.status = 'open'), 0) AS open_count,
@@ -53,9 +65,26 @@ export async function readSummary(db: D1Database): Promise<{ counts: SummaryCoun
 				 ORDER BY project_id, position`,
 			)
 			.bind(SOONEST_DUE_PER_PROJECT),
+		// The year is read in the owner's zone, which SQLite cannot do, so the filter runs below.
+		db.prepare(
+			`SELECT t.project_id, t.cost_cents, t.completed_at
+			 FROM todos t
+			 JOIN projects p ON p.id = t.project_id
+			 WHERE p.archived_at IS NULL AND t.deleted_at IS NULL AND t.status = 'done'
+			   AND t.cost_cents IS NOT NULL AND t.completed_at IS NOT NULL`,
+		),
 	]);
+	const thisYear = Number(todayIn(timeZone).slice(0, 4));
+	const spent = new Map<string, number>();
+	for (const row of (costed?.results ?? []) as Array<{ project_id: string; cost_cents: number; completed_at: string }>) {
+		if (yearIn(timeZone, row.completed_at) !== thisYear) continue;
+		spent.set(row.project_id, (spent.get(row.project_id) ?? 0) + row.cost_cents);
+	}
 	return {
-		counts: (counts?.results ?? []) as SummaryCountRow[],
+		counts: ((counts?.results ?? []) as Array<Omit<SummaryCountRow, 'spent_year_cents'>>).map((row) => ({
+			...row,
+			spent_year_cents: spent.get(row.id) ?? 0,
+		})),
 		soonest: (soonest?.results ?? []) as SummaryTodoRow[],
 	};
 }

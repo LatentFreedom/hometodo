@@ -60,7 +60,7 @@ the admin key.
 - Send it as `Authorization: Bearer <READ_TOKEN>`. It opens `GET /api/v1/summary`
   and nothing else: every other route answers `403` to it.
 - The summary holds project names, counts, and due todos. It never holds a contact,
-  a phone number, an email address, a note, or a cost, and archived projects and
+  a phone number, an email address, a note, or any single todo's cost (only each project's summed spend for the year), and archived projects and
   their todos are left out.
 - A wrong bearer value counts toward the same 20-per-ten-minutes limit as a wrong
   admin key.
@@ -308,7 +308,7 @@ Bodies are JSON, and every response is JSON except a `204`.
 | `GET` | `/api/v1/places/:id` | One place. Deleted places are `404` unless `?include_deleted=true`. |
 | `PATCH` | `/api/v1/places/:id` | Change `name`, `latitude`, `longitude`, or `radius_m`. Returns `{place}`. |
 | `DELETE` | `/api/v1/places/:id` | Soft delete: stamps `deleted_at` and clears `place_id` and `place_trigger` on its todos. Returns `204`. |
-| `GET` | `/api/v1/summary` | Per active project: `open_count`, `waiting_count`, `done_count`, and `soonest_due` (the five unfinished todos due soonest). |
+| `GET` | `/api/v1/summary` | Per active project: `open_count`, `waiting_count`, `done_count`, `spent_year_cents` (the summed `cost_cents` of done todos completed this calendar year in `HOME_TZ`; todos with no cost count as nothing), and `soonest_due` (the five unfinished todos due soonest). |
 
 Rules the API enforces:
 

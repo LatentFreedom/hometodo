@@ -1,6 +1,8 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { API_BASE_PATH } from '../src/config/api';
+import { yearIn } from '../src/db/summary';
+import { todayIn } from '../src/lib/repeat';
 import { adminHeaders, bearerHeaders, createContact, createProject, createTodo, del, get, resetDatabase } from './helpers';
 
 const SUMMARY = `${API_BASE_PATH}/summary`;
@@ -12,6 +14,7 @@ interface SummaryProject {
 	open_count: number;
 	waiting_count: number;
 	done_count: number;
+	spent_year_cents: number;
 	soonest_due: Array<{ id: string; title: string; status: string; due_date: string }>;
 }
 
@@ -128,5 +131,42 @@ describe('GET /api/v1/summary', () => {
 		const row = await env.DB.prepare('SELECT COUNT(*) AS total FROM projects').first<{ total: number }>();
 		expect(row?.total).toBe(0);
 		expect((await readSummary()).projects).toEqual([]);
+	});
+
+	describe('spent_year_cents', () => {
+		const year = Number(todayIn(env.HOME_TZ).slice(0, 4));
+
+		async function finish(id: string, completedAt: string): Promise<void> {
+			await env.DB.prepare('UPDATE todos SET completed_at = ? WHERE id = ?').bind(completedAt, id).run();
+		}
+
+		it('sums done todos with a cost completed this year and ignores the rest', async () => {
+			const project = await createProject();
+			const a = await createTodo(project.id, { status: 'done', cost_cents: 1000 });
+			const b = await createTodo(project.id, { status: 'done', cost_cents: 2500 });
+			const old = await createTodo(project.id, { status: 'done', cost_cents: 7000 });
+			const free = await createTodo(project.id, { status: 'done' });
+			await createTodo(project.id, { status: 'open', cost_cents: 400 });
+			await finish(a.id, `${year}-03-01 12:00:00`);
+			await finish(b.id, `${year}-06-15 12:00:00`);
+			await finish(old.id, `${year - 1}-06-15 12:00:00`);
+			await finish(free.id, `${year}-06-15 12:00:00`);
+
+			const { projects } = await readSummary();
+			expect(projects[0].spent_year_cents).toBe(3500);
+		});
+
+		it('reads the year boundary in the owner zone, not UTC', () => {
+			// 03:00 UTC on 1 Jan 2026 is still 31 Dec 2025 in New York, and already 2026 in Tokyo
+			expect(yearIn('America/New_York', '2026-01-01 03:00:00')).toBe(2025);
+			expect(yearIn('Asia/Tokyo', '2026-01-01 03:00:00')).toBe(2026);
+			expect(yearIn('Asia/Tokyo', '2025-12-31 14:59:59')).toBe(2025);
+			expect(yearIn('UTC', 'not a date')).toBeNull();
+		});
+
+		it('is zero for a project with no costed done todos', async () => {
+			await createProject();
+			expect((await readSummary()).projects[0].spent_year_cents).toBe(0);
+		});
 	});
 });
