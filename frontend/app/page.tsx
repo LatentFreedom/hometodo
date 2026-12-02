@@ -8,7 +8,7 @@ import { QuickAddBar } from '../components/quick-add';
 import { useSummary } from '../components/summary-context';
 import { useUndoDone } from '../components/undo-toast';
 import { BUTTON_PRIMARY, BUTTON_QUIET, CARD, DISPLAY_H1, DISPLAY_H2, INPUT, LABEL } from '../components/ui';
-import { formatCost, isOverdue, relativeDue, todayLocal } from '../lib/todo-format';
+import { formatCost, isOverdue, relativeDue } from '../lib/todo-format';
 
 const KIND_OPTIONS: ProjectKind[] = ['house', 'car', 'family', 'admin', 'networking', 'other'];
 const COMING_UP_LIMIT = 6;
@@ -115,7 +115,7 @@ function NewProjectCard() {
     setError(null);
     try {
       const { project } = await createProject({ name: trimmed, kind });
-      addProject({ id: project.id, name: project.name, kind: project.kind, open_count: 0, waiting_count: 0, done_count: 0, spent_year_cents: 0, soonest_due: [] });
+      addProject({ id: project.id, name: project.name, kind: project.kind, open_count: 0, waiting_count: 0, done_count: 0, overdue_count: 0, spent_year_cents: 0, soonest_due: [] });
       setName('');
       setKind('house');
       setOpen(false);
@@ -225,7 +225,6 @@ export default function HomePage() {
 
   const { upcoming, openTotal, waitingTotal, overdueTotal, spentTotal } = useMemo(() => {
     const list = projects ?? [];
-    const today = todayLocal();
     const due: UpcomingTodo[] = list.flatMap((project) => project.soonest_due.map((todo) => ({ ...todo, project })));
     due.sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''));
     return {
@@ -233,8 +232,7 @@ export default function HomePage() {
       openTotal: list.reduce((sum, project) => sum + project.open_count, 0),
       waitingTotal: list.reduce((sum, project) => sum + project.waiting_count, 0),
       spentTotal: list.reduce((sum, project) => sum + project.spent_year_cents, 0),
-      // The summary carries each project's five soonest-due todos, so this counts what it can see
-      overdueTotal: due.filter((todo) => isOverdue(todo, today)).length,
+      overdueTotal: list.reduce((sum, project) => sum + project.overdue_count, 0),
     };
   }, [projects]);
 

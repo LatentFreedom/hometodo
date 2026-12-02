@@ -16,6 +16,7 @@ export interface SummaryCountRow {
 	waiting_count: number;
 	done_count: number;
 	spent_year_cents: number;
+	overdue_count: number;
 }
 
 export interface SummaryTodoRow {
@@ -39,18 +40,20 @@ export async function readSummary(
 	db: D1Database,
 	timeZone: string,
 ): Promise<{ counts: SummaryCountRow[]; soonest: SummaryTodoRow[] }> {
+	const today = todayIn(timeZone);
 	const [counts, soonest, costed] = await db.batch([
 		db.prepare(
 			`SELECT p.id, p.name, p.kind,
 			        COALESCE(SUM(t.status = 'open'), 0) AS open_count,
 			        COALESCE(SUM(t.status = 'waiting'), 0) AS waiting_count,
-			        COALESCE(SUM(t.status = 'done'), 0) AS done_count
+			        COALESCE(SUM(t.status = 'done'), 0) AS done_count,
+			        COALESCE(SUM(t.status != 'done' AND t.due_date IS NOT NULL AND t.due_date < ?), 0) AS overdue_count
 			 FROM projects p
 			 LEFT JOIN todos t ON t.project_id = p.id AND t.deleted_at IS NULL
 			 WHERE p.archived_at IS NULL
 			 GROUP BY p.id
 			 ORDER BY p.name COLLATE NOCASE, p.id`,
-		),
+		).bind(today),
 		// Soonest due means unfinished work with a due date; a done todo is not due.
 		db
 			.prepare(

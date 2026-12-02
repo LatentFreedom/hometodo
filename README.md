@@ -308,7 +308,7 @@ Bodies are JSON, and every response is JSON except a `204`.
 | `GET` | `/api/v1/places/:id` | One place. Deleted places are `404` unless `?include_deleted=true`. |
 | `PATCH` | `/api/v1/places/:id` | Change `name`, `latitude`, `longitude`, or `radius_m`. Returns `{place}`. |
 | `DELETE` | `/api/v1/places/:id` | Soft delete: stamps `deleted_at` and clears `place_id` and `place_trigger` on its todos. Returns `204`. |
-| `GET` | `/api/v1/summary` | Per active project: `open_count`, `waiting_count`, `done_count`, `spent_year_cents` (the summed `cost_cents` of done todos completed this calendar year in `HOME_TZ`; todos with no cost count as nothing), and `soonest_due` (the five unfinished todos due soonest). |
+| `GET` | `/api/v1/summary` | Per active project: `open_count`, `waiting_count`, `done_count`, `overdue_count` (open or waiting todos due before today in the home time zone, counted on the server), `spent_year_cents` (the summed `cost_cents` of done todos completed this calendar year in `HOME_TZ`; todos with no cost count as nothing), and `soonest_due` (the five unfinished todos due soonest). |
 
 Rules the API enforces:
 

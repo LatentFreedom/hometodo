@@ -15,7 +15,14 @@ interface SummaryProject {
 	waiting_count: number;
 	done_count: number;
 	spent_year_cents: number;
+	overdue_count: number;
 	soonest_due: Array<{ id: string; title: string; status: string; due_date: string }>;
+}
+
+/** A calendar day offset from today in the worker's own time zone, the rule the server counts overdue by. */
+function dayFromToday(offset: number): string {
+	const [y, m, d] = todayIn(env.HOME_TZ).split('-').map(Number);
+	return new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
 }
 
 /** Every key at any depth of a JSON value. */
@@ -94,6 +101,35 @@ describe('GET /api/v1/summary', () => {
 			'2026-12-15',
 		]);
 		expect(Object.keys(projects[0].soonest_due[0]).sort()).toEqual(['due_date', 'id', 'status', 'title']);
+	});
+
+	it('counts every overdue todo, not only the five in soonest_due', async () => {
+		const project = await createProject();
+		for (let i = 1; i <= 7; i++) await createTodo(project.id, { due_date: dayFromToday(-i) });
+
+		const { projects } = await readSummary();
+		expect(projects[0].soonest_due).toHaveLength(5);
+		expect(projects[0].overdue_count).toBe(7);
+	});
+
+	it('does not count a todo due today, a future todo, a done todo, a deleted todo, or one with no date', async () => {
+		const project = await createProject();
+		await createTodo(project.id, { due_date: dayFromToday(-2) });
+		await createTodo(project.id, { status: 'waiting', due_date: dayFromToday(-1) });
+		await createTodo(project.id, { due_date: dayFromToday(0) });
+		await createTodo(project.id, { due_date: dayFromToday(3) });
+		await createTodo(project.id, { due_date: dayFromToday(-5), status: 'done' });
+		await createTodo(project.id, {});
+		const gone = await createTodo(project.id, { due_date: dayFromToday(-4) });
+		await del(`${API_BASE_PATH}/todos/${gone.id}`, adminHeaders());
+
+		const { projects } = await readSummary();
+		expect(projects[0].overdue_count).toBe(2);
+	});
+
+	it('reports overdue_count 0 for a project with no todos', async () => {
+		await createProject();
+		expect((await readSummary()).projects[0].overdue_count).toBe(0);
 	});
 
 	it('hides archived projects and their todos', async () => {
