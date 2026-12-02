@@ -75,8 +75,13 @@ In scope, in order:
    no data to any other service. A client that reads the todos, such as the owner's
    phone app, sets the reminder on its own device.
 
+6. Search, undo, and quick add. Search finds todos across projects. Undo reopens a todo
+   right after it is marked done. Quick add suggests a project from the words typed.
+
 Out of scope, and intended to stay out: multiple users, sharing, team permissions,
-mobile applications, a notification sender inside this app, and calendar sync.
+a mobile app inside this repository, and a notification sender inside this app.
+Slancio, the owner's separate iOS app, is a client of the API and lives in its own repository.
+Calendar sync is out of scope pending the owner's decision on a calendar feed (roadmap todo #4228).
 
 ## Success
 
