@@ -8,6 +8,7 @@ import {
   createTodo,
   fetchContacts,
   fetchProject,
+  fetchRemainingTodos,
   fetchTodos,
   updateTodo,
   type Contact,
@@ -33,6 +34,32 @@ function isRecentlyDone(todo: Todo): boolean {
   const completed = new Date(todo.completed_at).getTime();
   if (Number.isNaN(completed)) return true;
   return Date.now() - completed <= DONE_VISIBLE_MS;
+}
+
+const EARLIER = 'Earlier';
+
+function monthLabel(todo: Todo): string {
+  const completed = todo.completed_at ? new Date(todo.completed_at) : null;
+  if (!completed || Number.isNaN(completed.getTime())) return EARLIER;
+  return completed.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+}
+
+// Done todos past the 7-day window, newest first, grouped by month. A todo with
+// no usable completed_at sorts last under "Earlier".
+function groupOlderDone(todos: Todo[]): { label: string; todos: Todo[] }[] {
+  const time = (todo: Todo) => {
+    const value = todo.completed_at ? new Date(todo.completed_at).getTime() : NaN;
+    return Number.isNaN(value) ? -Infinity : value;
+  };
+  const sorted = [...todos].sort((a, b) => time(b) - time(a));
+  const groups: { label: string; todos: Todo[] }[] = [];
+  for (const todo of sorted) {
+    const label = monthLabel(todo);
+    const last = groups[groups.length - 1];
+    if (last && last.label === label) last.todos.push(todo);
+    else groups.push({ label, todos: [todo] });
+  }
+  return groups;
 }
 
 function contactName(contacts: Contact[], contactId: string | null): string | null {
@@ -221,6 +248,10 @@ export function ProjectClient() {
   const [notFound, setNotFound] = useState(false);
   const [addBusy, setAddBusy] = useState(false);
   const [tab, setTab] = useState<Tab>('open');
+  // The first page holds at most 200 todos; the cursor is what is left to fetch
+  const [moreCursor, setMoreCursor] = useState<string | null>(null);
+  const [showOlder, setShowOlder] = useState(false);
+  const [olderBusy, setOlderBusy] = useState(false);
 
   // The id travels in the query string (/project/?id=<id>): this is a static export,
   // so one pre-rendered page serves every project. The sidebar moves between projects
@@ -234,12 +265,16 @@ export function ProjectClient() {
     setNotFound(false);
     setError(null);
     setTab('open');
+    setMoreCursor(null);
+    setShowOlder(false);
+    setOlderBusy(false);
     /* eslint-enable react-hooks/set-state-in-effect */
     Promise.all([fetchProject(id), fetchTodos(id), fetchContacts()])
       .then(([projectResult, todosResult, contactsResult]) => {
         if (cancelled) return;
         setProject(projectResult.project);
         setTodos(todosResult.todos);
+        setMoreCursor(todosResult.next_cursor);
         setContacts(contactsResult.contacts);
       })
       .catch((err) => {
@@ -293,8 +328,35 @@ export function ProjectClient() {
       open: all.filter((todo) => todo.status === 'open'),
       waiting: all.filter((todo) => todo.status === 'waiting'),
       done: all.filter(isRecentlyDone),
+      older: all.filter((todo) => todo.status === 'done' && !isRecentlyDone(todo)),
     };
   }, [todos]);
+  const olderGroups = useMemo(() => groupOlderDone(groups.older), [groups.older]);
+
+  // Past 200 todos the older done ones may sit on later pages, so opening the list fetches them
+  const toggleOlder = async () => {
+    if (showOlder) {
+      setShowOlder(false);
+      return;
+    }
+    setShowOlder(true);
+    if (!id || !moreCursor) return;
+    setOlderBusy(true);
+    setError(null);
+    try {
+      const rest = await fetchRemainingTodos(id, moreCursor);
+      setTodos((current) => {
+        const known = new Set((current ?? []).map((todo) => todo.id));
+        return [...(current ?? []), ...rest.filter((todo) => !known.has(todo.id))];
+      });
+      setMoreCursor(null);
+    } catch (err) {
+      setShowOlder(false);
+      setError(err instanceof ApiError ? err.message : 'Could not load older todos.');
+    } finally {
+      setOlderBusy(false);
+    }
+  };
 
   if (!id || notFound) {
     return (
@@ -385,6 +447,33 @@ export function ProjectClient() {
               ))}
             </ul>
           ) : null}
+
+          {tab === 'done' && todos !== null && (groups.older.length > 0 || moreCursor) ? (
+            <div className="border-t border-divider px-4 py-3 sm:px-5">
+              <button
+                type="button"
+                disabled={olderBusy}
+                aria-expanded={showOlder}
+                onClick={() => void toggleOlder()}
+                className="min-h-11 rounded-full px-4 text-sm font-medium text-accent hover:bg-muted disabled:opacity-50"
+              >
+                {olderBusy ? 'Loading...' : showOlder ? 'Hide older' : 'Show older'}
+              </button>
+            </div>
+          ) : null}
+
+          {tab === 'done' && showOlder && !olderBusy
+            ? olderGroups.map((group) => (
+                <section key={group.label} aria-label={group.label}>
+                  <h2 className="border-t border-divider px-4 pb-1 pt-4 text-[13px] font-medium text-muted-foreground sm:px-5">{group.label}</h2>
+                  <ul>
+                    {group.todos.map((todo) => (
+                      <TodoRow key={todo.id} todo={todo} contacts={contacts} onChange={onTodoChanged} />
+                    ))}
+                  </ul>
+                </section>
+              ))
+            : null}
         </div>
       </div>
     </main>

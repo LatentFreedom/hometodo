@@ -201,9 +201,22 @@ export function createProject(input: { name: string; kind: ProjectKind }): Promi
   return apiJson('/api/v1/projects', { method: 'POST', body: JSON.stringify(input) });
 }
 
-export function fetchTodos(projectId: string): Promise<{ todos: Todo[]; next_cursor: string | null }> {
+export function fetchTodos(projectId: string, cursor?: string): Promise<{ todos: Todo[]; next_cursor: string | null }> {
   const query = new URLSearchParams({ project_id: projectId, limit: '200' });
+  if (cursor) query.set('cursor', cursor);
   return apiJson(`/api/v1/todos?${query.toString()}`);
+}
+
+/** The pages of a project's todos after the first, so a long history is complete. */
+export async function fetchRemainingTodos(projectId: string, cursor: string): Promise<Todo[]> {
+  const rest: Todo[] = [];
+  let next: string | null = cursor;
+  while (next) {
+    const page: { todos: Todo[]; next_cursor: string | null } = await fetchTodos(projectId, next);
+    rest.push(...page.todos);
+    next = page.next_cursor;
+  }
+  return rest;
 }
 
 /** Todos whose title or notes contain the text, across every project and status. */
