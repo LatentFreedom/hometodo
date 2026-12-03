@@ -13,4 +13,6 @@ export interface Env {
 	FRONTEND_URL: string;
 	/** IANA zone that decides "today" for repeating todos. Non-secret; lives in wrangler.jsonc vars. */
 	HOME_TZ: string;
+	/** "off" stops purchase link previews; the tests set it so a spec never reaches the internet. */
+	LINK_PREVIEW?: string;
 }

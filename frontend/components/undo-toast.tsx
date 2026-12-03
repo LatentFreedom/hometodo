@@ -90,6 +90,13 @@ export function UndoProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Offers an undo for any change; the callback puts things back and throws on failure. */
+export function useUndo(): (message: string, undo: () => Promise<void>) => void {
+  const show = useContext(UndoContext);
+  if (!show) throw new Error('useUndo must be used within UndoProvider');
+  return show;
+}
+
 /**
  * Offers an undo after a todo moves to done. Undo puts the old status back and deletes
  * the next occurrence a repeating todo made, so a slip leaves nothing behind.

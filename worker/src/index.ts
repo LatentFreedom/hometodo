@@ -8,6 +8,7 @@ import { contactRoutes } from './routes/contacts';
 import { healthRoutes } from './routes/health';
 import { placeRoutes } from './routes/places';
 import { projectRoutes } from './routes/projects';
+import { purchaseRoutes } from './routes/purchases';
 import { summaryRoutes } from './routes/summary';
 import { todoRoutes } from './routes/todos';
 import type { Env } from './types/env';
@@ -32,6 +33,7 @@ app.route(`${API_BASE_PATH}/projects`, projectRoutes);
 app.route(`${API_BASE_PATH}/todos`, todoRoutes);
 app.route(`${API_BASE_PATH}/contacts`, contactRoutes);
 app.route(`${API_BASE_PATH}/places`, placeRoutes);
+app.route(`${API_BASE_PATH}/purchases`, purchaseRoutes);
 app.route(`${API_BASE_PATH}/summary`, summaryRoutes);
 
 app.notFound((c) => c.json({ error: 'NOT_FOUND', message: 'Endpoint not found' }, 404));

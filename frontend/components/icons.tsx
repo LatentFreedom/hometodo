@@ -127,6 +127,20 @@ const PATHS = {
   ),
   undo: <path d="M9 14 4.5 9.5 9 5M4.5 9.5H15a4.5 4.5 0 0 1 0 9h-3" />,
   pencil: <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />,
+  bag: (
+    <>
+      <path d="M5.5 8h13l-1 12.5h-11z" />
+      <path d="M9 10V7a3 3 0 0 1 6 0v3" />
+    </>
+  ),
+  star: <path d="M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z" />,
+  external: (
+    <>
+      <path d="M13.5 5H19v5.5" />
+      <path d="M19 5l-8 8" />
+      <path d="M17 13.5V19H5V7h5.5" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS;

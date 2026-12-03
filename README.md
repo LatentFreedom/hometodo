@@ -168,6 +168,12 @@ A sidebar on a wide screen, or a tab bar on a phone, opens each place below.
 - **Contacts** - the people you call.
   **Add contact** makes one, and the edit button on a row changes it.
   A phone number or an email address opens the phone or mail app.
+- **Purchases** - things you want to buy, then a look back on them.
+  The form at the top adds an item with a name, a link, and a price.
+  **I bought it** records the day and the amount paid.
+  14 days after that, the item moves to **Ready to review**: give it 1 to 5 stars, say if it was worth it, and write a note.
+  The card shows the picture from the item's link when the shop's page names one.
+  On a phone, Purchases is in the **More** menu.
 - **New todo** - opens a short form from any page: title, project, and due date.
   Set the other fields on the todo's own page.
 - **Settings** - the menu at the foot of the sidebar switches light and dark mode and changes or forgets the saved key.
@@ -308,6 +314,12 @@ Bodies are JSON, and every response is JSON except a `204`.
 | `GET` | `/api/v1/places/:id` | One place. Deleted places are `404` unless `?include_deleted=true`. |
 | `PATCH` | `/api/v1/places/:id` | Change `name`, `latitude`, `longitude`, or `radius_m`. Returns `{place}`. |
 | `DELETE` | `/api/v1/places/:id` | Soft delete: stamps `deleted_at` and clears `place_id` and `place_trigger` on its todos. Returns `204`. |
+| `GET` | `/api/v1/purchases` | All purchases, newest first. |
+| `POST` | `/api/v1/purchases` | Create: `title` (required), `url` (http or https only), `price_cents`, `paid_cents`, `bought_on`, `rating` (1 to 5), `worth_it`, `review`. A review field needs `bought_on`, or the answer is `400`. Returns `201` with `{purchase}`; the Worker then reads the link's `og:image` into `image_url`. |
+| `GET` | `/api/v1/purchases/:id` | One purchase. |
+| `PATCH` | `/api/v1/purchases/:id` | Change any create field. Setting `bought_on` to `null` also clears the review. `reviewed_at` is stamped when a `rating` first lands. A new `url` clears `image_url` and reads the picture again. |
+| `DELETE` | `/api/v1/purchases/:id` | Soft delete. Returns `204`. |
+| `POST` | `/api/v1/purchases/:id/restore` | Brings a deleted purchase back, for undo. Returns `{purchase}`. |
 | `GET` | `/api/v1/summary` | Per active project: `open_count`, `waiting_count`, `done_count`, `overdue_count` (open or waiting todos due before today in the home time zone, counted on the server), `spent_year_cents` (the summed `cost_cents` of done todos completed this calendar year in `HOME_TZ`; todos with no cost count as nothing), and `soonest_due` (the five unfinished todos due soonest). |
 
 Rules the API enforces:

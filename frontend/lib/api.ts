@@ -314,3 +314,52 @@ export interface PlaceInput {
 export function createPlace(input: PlaceInput): Promise<{ place: Place }> {
   return apiJson('/api/v1/places', { method: 'POST', body: JSON.stringify(input) });
 }
+
+export interface Purchase {
+  id: string;
+  title: string;
+  url: string | null;
+  image_url: string | null;
+  price_cents: number | null;
+  paid_cents: number | null;
+  bought_on: string | null;
+  rating: number | null;
+  // Stored as 0 or 1; null until reviewed
+  worth_it: number | null;
+  review: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface PurchaseInput {
+  title: string;
+  url?: string | null;
+  price_cents?: number | null;
+  paid_cents?: number | null;
+  bought_on?: string | null;
+  rating?: number | null;
+  worth_it?: boolean | null;
+  review?: string | null;
+}
+
+export function fetchPurchases(): Promise<{ purchases: Purchase[] }> {
+  return apiJson('/api/v1/purchases');
+}
+
+export function createPurchase(input: PurchaseInput): Promise<{ purchase: Purchase }> {
+  return apiJson('/api/v1/purchases', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function updatePurchase(id: string, changes: Partial<PurchaseInput>): Promise<{ purchase: Purchase }> {
+  return apiJson(`/api/v1/purchases/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) });
+}
+
+export function deletePurchase(id: string): Promise<void> {
+  return apiJson(`/api/v1/purchases/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function restorePurchase(id: string): Promise<{ purchase: Purchase }> {
+  return apiJson(`/api/v1/purchases/${encodeURIComponent(id)}/restore`, { method: 'POST' });
+}

@@ -31,7 +31,7 @@ is that a stranger can stand up their own copy with their own database.
 
 ## Model
 
-Three records.
+Four records.
 
 **Project** - an area of life that collects work. A project has a kind: `house`,
 `car`, `family`, `admin`, `networking`, or `other`. Projects can be archived rather
@@ -48,6 +48,12 @@ Finishing a repeating todo makes the next one on the server, so every client get
 
 **Contact** - a person or business tied to the work. A roofer, a mechanic, a county
 office, a neighbour. Name, role, phone, email, and free notes.
+
+**Purchase** - a thing the owner wants to buy, and later a look back on it.
+It has a title, a link, and an expected price while it is wanted.
+When it is bought it gets the buy date and the amount paid.
+After that the owner rates it from 1 to 5 stars, marks it worth it or not, and writes a short review.
+The stage (want, bought, reviewed) is read from those fields and never stored on its own.
 
 ## Privacy
 
@@ -77,6 +83,12 @@ In scope, in order:
 
 6. Search, undo, and quick add. Search finds todos across projects. Undo reopens a todo
    right after it is marked done. Quick add suggests a project from the words typed.
+
+7. Purchases: a wish list that turns into a record of what was worth buying.
+   A bought item asks for a review 14 days after the buy date.
+   The card shows the picture the shop's page names for itself (its og:image).
+   To find it, the Worker fetches the item's link once after a save.
+   That fetch is the one time the app contacts another site, and it sends only the link the owner saved.
 
 Out of scope, and intended to stay out: multiple users, sharing, team permissions,
 a mobile app inside this repository, and a notification sender inside this app.

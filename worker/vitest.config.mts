@@ -31,6 +31,8 @@ export default defineWorkersConfig({
 						// localhost overrides to exercise real local CORS behaviour.
 						FRONTEND_URL: 'http://localhost:3000',
 						ALLOWED_ORIGINS: 'http://localhost:3000,http://127.0.0.1:3000',
+						// Purchase saves would otherwise fetch the test links from the real internet
+						LINK_PREVIEW: 'off',
 					},
 				},
 			},

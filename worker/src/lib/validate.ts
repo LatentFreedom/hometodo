@@ -31,7 +31,7 @@ export type Field =
 	| { type: 'range'; min: number; max: number; integer?: boolean; required?: boolean }
 	| { type: 'email' }
 	| { type: 'ref' }
-	| { type: 'boolean' };
+	| { type: 'boolean'; nullable?: boolean };
 
 export type Value = string | number | boolean | null;
 
@@ -157,6 +157,7 @@ function parseValue(key: string, raw: unknown, field: Field): Value {
 			return raw.trim();
 		}
 		case 'boolean': {
+			if (raw === null && field.nullable) return null;
 			if (typeof raw !== 'boolean') throw badRequest(`${key} must be true or false`, key);
 			return raw;
 		}

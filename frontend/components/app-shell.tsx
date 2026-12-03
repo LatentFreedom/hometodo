@@ -118,6 +118,9 @@ function Sidebar({
         <NavLink href="/contacts/" icon={<Icon name="contact" />} active={pathname.startsWith('/contacts')}>
           Contacts
         </NavLink>
+        <NavLink href="/purchases/" icon={<Icon name="bag" />} active={pathname.startsWith('/purchases')}>
+          Purchases
+        </NavLink>
       </div>
 
       <div className="flex flex-col gap-0.5">
@@ -251,6 +254,13 @@ function SettingsMenu({
             placement === 'up-end' ? 'right-0' : 'left-0'
           }`}
         >
+          {compact ? (
+            // The phone tab bar has room for four tabs, so Purchases lives here
+            <Link href="/purchases/" className={item} onClick={() => setOpen(false)}>
+              <Icon name="bag" size={16} />
+              Purchases
+            </Link>
+          ) : null}
           {compact ? (
             // The phone tab bar has no room for its own theme button
             <button
