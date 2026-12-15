@@ -31,7 +31,7 @@ is that a stranger can stand up their own copy with their own database.
 
 ## Model
 
-Four records.
+Five records.
 
 **Project** - an area of life that collects work. A project has a kind: `house`,
 `car`, `family`, `admin`, `networking`, or `other`. Projects can be archived rather
@@ -54,6 +54,10 @@ It has a title, a link, and an expected price while it is wanted.
 When it is bought it gets the buy date and the amount paid.
 After that the owner rates it from 1 to 5 stars, marks it worth it or not, and writes a short review.
 The stage (want, bought, reviewed) is read from those fields and never stored on its own.
+
+**Goal** - something the owner means to do in a given year, such as a race to run or a certification to earn.
+It has a year, a category (plain text, such as Health or Finance), a title, notes, and a done state.
+The page shows one year at a time, grouped by category.
 
 ## Privacy
 
@@ -89,6 +93,9 @@ In scope, in order:
    The card shows the picture the shop's page names for itself (its og:image).
    To find it, the Worker fetches the item's link once after a save.
    That fetch is the one time the app contacts another site, and it sends only the link the owner saved.
+
+8. Goals: yearly goals by category, with a year picker and a done count.
+   They moved here from the owner's portfolio dashboard in December 2026, because they are personal.
 
 Out of scope, and intended to stay out: multiple users, sharing, team permissions,
 a mobile app inside this repository, and a notification sender inside this app.

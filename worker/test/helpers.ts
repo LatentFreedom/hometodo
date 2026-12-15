@@ -62,6 +62,7 @@ export async function resetDatabase(): Promise<void> {
 		env.DB.prepare('DELETE FROM todos'),
 		env.DB.prepare('DELETE FROM places'),
 		env.DB.prepare('DELETE FROM purchases'),
+		env.DB.prepare('DELETE FROM goals'),
 		env.DB.prepare('DELETE FROM contacts'),
 		env.DB.prepare('DELETE FROM projects'),
 		env.DB.prepare('DELETE FROM access_failures'),

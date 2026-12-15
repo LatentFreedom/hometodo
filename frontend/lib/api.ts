@@ -363,3 +363,44 @@ export function deletePurchase(id: string): Promise<void> {
 export function restorePurchase(id: string): Promise<{ purchase: Purchase }> {
   return apiJson(`/api/v1/purchases/${encodeURIComponent(id)}/restore`, { method: 'POST' });
 }
+
+export interface Goal {
+  id: string;
+  year: number;
+  category: string;
+  title: string;
+  notes: string | null;
+  done: number;
+  done_at: string | null;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface GoalInput {
+  year: number;
+  category: string;
+  title: string;
+  notes: string | null;
+  done: boolean;
+}
+
+export function fetchGoals(year: number): Promise<{ year: number; years: number[]; goals: Goal[] }> {
+  return apiJson(`/api/v1/goals?year=${year}`);
+}
+
+export function createGoal(input: Omit<GoalInput, 'done' | 'notes'> & Partial<GoalInput>): Promise<{ goal: Goal }> {
+  return apiJson('/api/v1/goals', { method: 'POST', body: JSON.stringify(input) });
+}
+
+export function updateGoal(id: string, changes: Partial<GoalInput>): Promise<{ goal: Goal }> {
+  return apiJson(`/api/v1/goals/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) });
+}
+
+export function deleteGoal(id: string): Promise<void> {
+  return apiJson(`/api/v1/goals/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+export function restoreGoal(id: string): Promise<{ goal: Goal }> {
+  return apiJson(`/api/v1/goals/${encodeURIComponent(id)}/restore`, { method: 'POST' });
+}

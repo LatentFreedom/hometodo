@@ -121,6 +121,9 @@ function Sidebar({
         <NavLink href="/purchases/" icon={<Icon name="bag" />} active={pathname.startsWith('/purchases')}>
           Purchases
         </NavLink>
+        <NavLink href="/goals/" icon={<Icon name="target" />} active={pathname.startsWith('/goals')}>
+          Goals
+        </NavLink>
       </div>
 
       <div className="flex flex-col gap-0.5">
@@ -255,10 +258,16 @@ function SettingsMenu({
           }`}
         >
           {compact ? (
-            // The phone tab bar has room for four tabs, so Purchases lives here
+            // The phone tab bar has room for four tabs, so Purchases and Goals live here
             <Link href="/purchases/" className={item} onClick={() => setOpen(false)}>
               <Icon name="bag" size={16} />
               Purchases
+            </Link>
+          ) : null}
+          {compact ? (
+            <Link href="/goals/" className={item} onClick={() => setOpen(false)}>
+              <Icon name="target" size={16} />
+              Goals
             </Link>
           ) : null}
           {compact ? (
