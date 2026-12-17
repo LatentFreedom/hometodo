@@ -300,6 +300,18 @@ export function updateContact(id: string, changes: Partial<ContactInput>): Promi
   return apiJson(`/api/v1/contacts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(changes) });
 }
 
+/** A hard delete: the contact's todos stay, with no contact. */
+export function deleteContact(id: string): Promise<void> {
+  return apiJson(`/api/v1/contacts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** How many todos name this contact, for the delete confirm; one page is enough to say "200+". */
+export async function countContactTodos(id: string): Promise<{ count: number; more: boolean }> {
+  const query = new URLSearchParams({ contact_id: id, limit: '200', include_archived: 'true' });
+  const page: { todos: Todo[]; next_cursor: string | null } = await apiJson(`/api/v1/todos?${query.toString()}`);
+  return { count: page.todos.length, more: page.next_cursor !== null };
+}
+
 export function fetchPlaces(): Promise<{ places: Place[] }> {
   return apiJson('/api/v1/places');
 }
@@ -319,6 +331,7 @@ export interface Purchase {
   id: string;
   title: string;
   url: string | null;
+  category: string | null;
   image_url: string | null;
   price_cents: number | null;
   paid_cents: number | null;
@@ -336,6 +349,7 @@ export interface Purchase {
 export interface PurchaseInput {
   title: string;
   url?: string | null;
+  category?: string | null;
   price_cents?: number | null;
   paid_cents?: number | null;
   bought_on?: string | null;
@@ -403,4 +417,21 @@ export function deleteGoal(id: string): Promise<void> {
 
 export function restoreGoal(id: string): Promise<{ goal: Goal }> {
   return apiJson(`/api/v1/goals/${encodeURIComponent(id)}/restore`, { method: 'POST' });
+}
+
+export interface CalendarFeedStatus {
+  feed: { created_at: string } | null;
+}
+
+export function fetchCalendarFeed(): Promise<CalendarFeedStatus> {
+  return apiJson('/api/v1/calendar-feed');
+}
+
+/** Makes a new feed link and stops the old one. The link comes back only here. */
+export function createCalendarFeed(): Promise<CalendarFeedStatus & { url: string }> {
+  return apiJson('/api/v1/calendar-feed', { method: 'POST' });
+}
+
+export function deleteCalendarFeed(): Promise<void> {
+  return apiJson('/api/v1/calendar-feed', { method: 'DELETE' });
 }

@@ -135,4 +135,12 @@ describe('purchase link pictures', () => {
 		expect((await read(await change(purchase.id, { title: 'Desk, renamed' }))).image_url).toBe('https://cdn.example.com/old.jpg');
 		expect((await read(await change(purchase.id, { url: 'https://other.example.com/desk' }))).image_url).toBeNull();
 	});
+
+	it('stores a category, trims it, and clears it with an empty string', async () => {
+		const purchase = await createPurchase({ category: '  Gear ' });
+		expect(purchase.category).toBe('Gear');
+		expect((await read(await change(purchase.id, { category: 'Home' }))).category).toBe('Home');
+		expect((await read(await change(purchase.id, { category: '' }))).category).toBeNull();
+		expect((await change(purchase.id, { category: 'x'.repeat(41) })).status).toBe(400);
+	});
 });

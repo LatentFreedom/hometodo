@@ -42,6 +42,45 @@ function hostOf(url: string): string {
   }
 }
 
+/** Suggestions for the category box, so the same group keeps the same spelling. */
+const CATEGORY_LIST_ID = 'purchase-categories';
+
+function CategorySuggestions({ categories }: { categories: string[] }) {
+  return (
+    <datalist id={CATEGORY_LIST_ID}>
+      {categories.map((category) => (
+        <option key={category} value={category} />
+      ))}
+    </datalist>
+  );
+}
+
+type StageFilter = 'all' | 'want' | 'bought' | 'reviewed';
+
+const STAGE_FILTERS: { value: StageFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'want', label: 'Want' },
+  { value: 'bought', label: 'Bought' },
+  { value: 'reviewed', label: 'Reviewed' },
+];
+
+// "Bought" covers both bought sections: waiting for the review prompt and ready for it
+const STAGES_FOR_FILTER: Record<StageFilter, Stage[]> = {
+  all: ['ready', 'want', 'bought', 'reviewed'],
+  want: ['want'],
+  bought: ['ready', 'bought'],
+  reviewed: ['reviewed'],
+};
+
+// A sentinel, not a category name: an item with no category is filtered under it
+const NO_CATEGORY = '';
+
+function chip(active: boolean): string {
+  return `inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors ${
+    active ? 'border-accent bg-accent-soft text-accent' : 'border-border text-muted-foreground hover:text-foreground'
+  }`;
+}
+
 function centsToText(cents: number | null): string {
   return cents === null ? '' : (cents / 100).toFixed(2);
 }
@@ -73,6 +112,7 @@ function WorthMark({ worth }: { worth: number | null }) {
 function DetailsForm({ purchase, busy, onSave, onCancel }: { purchase: Purchase; busy: boolean; onSave: (changes: Partial<PurchaseInput>) => void; onCancel: () => void }) {
   const [title, setTitle] = useState(purchase.title);
   const [url, setUrl] = useState(purchase.url ?? '');
+  const [category, setCategory] = useState(purchase.category ?? '');
   const [price, setPrice] = useState(centsToText(purchase.price_cents));
   const [boughtOn, setBoughtOn] = useState(purchase.bought_on ?? '');
   const [paid, setPaid] = useState(centsToText(purchase.paid_cents));
@@ -87,7 +127,7 @@ function DetailsForm({ purchase, busy, onSave, onCancel }: { purchase: Purchase;
         const paidCents = parseDollars(paid);
         if (priceCents === undefined || paidCents === undefined) return setProblem('Enter a price such as 24.99.');
         if (purchase.reviewed_at && boughtOn === '' && !window.confirm('Clearing the bought date also deletes your review. Continue?')) return;
-        onSave({ title: title.trim(), url: url.trim() || null, price_cents: priceCents, bought_on: boughtOn || null, paid_cents: paidCents });
+        onSave({ title: title.trim(), url: url.trim() || null, category: category.trim() || null, price_cents: priceCents, bought_on: boughtOn || null, paid_cents: paidCents });
       }}
     >
       <label className="flex flex-col gap-1.5">
@@ -97,6 +137,10 @@ function DetailsForm({ purchase, busy, onSave, onCancel }: { purchase: Purchase;
       <label className="flex flex-col gap-1.5">
         <span className={LABEL}>Link</span>
         <input className={INPUT} type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" />
+      </label>
+      <label className="flex flex-col gap-1.5">
+        <span className={LABEL}>Category</span>
+        <input className={INPUT} list={CATEGORY_LIST_ID} value={category} onChange={(event) => setCategory(event.target.value)} maxLength={40} placeholder="Home, Gear, Gift..." />
       </label>
       <div className="grid grid-cols-3 gap-3">
         <label className="flex flex-col gap-1.5">
@@ -295,6 +339,7 @@ function PurchaseCard({
         <Thumbnail key={purchase.image_url ?? 'none'} src={purchase.image_url} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="break-words font-medium leading-snug">{purchase.title}</span>
+          {purchase.category ? <span className="w-fit rounded-full bg-muted px-2 py-0.5 text-[12px] text-muted-foreground">{purchase.category}</span> : null}
           {purchase.url ? (
             <a
               href={purchase.url}
@@ -361,9 +406,10 @@ function PurchaseCard({
   );
 }
 
-function AddForm({ onAdded }: { onAdded: (purchase: Purchase) => void }) {
+function AddForm({ onAdded, defaultCategory }: { onAdded: (purchase: Purchase) => void; defaultCategory: string }) {
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
+  const [category, setCategory] = useState(defaultCategory);
   const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -376,7 +422,7 @@ function AddForm({ onAdded }: { onAdded: (purchase: Purchase) => void }) {
     setBusy(true);
     setError(null);
     try {
-      const { purchase } = await createPurchase({ title: title.trim(), url: url.trim() || null, price_cents: priceCents });
+      const { purchase } = await createPurchase({ title: title.trim(), url: url.trim() || null, category: category.trim() || null, price_cents: priceCents });
       onAdded(purchase);
       setTitle('');
       setUrl('');
@@ -390,9 +436,10 @@ function AddForm({ onAdded }: { onAdded: (purchase: Purchase) => void }) {
 
   return (
     <form onSubmit={(event) => void submit(event)} className={`${CARD} flex flex-col gap-3 p-4 sm:p-5`}>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[2fr_2fr_1fr_auto]">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1fr_1fr_auto]">
         <input className={INPUT} aria-label="What do you want to buy?" placeholder="What do you want to buy?" value={title} onChange={(event) => setTitle(event.target.value)} maxLength={200} required />
         <input className={INPUT} aria-label="Link" type="url" placeholder="Link (optional)" value={url} onChange={(event) => setUrl(event.target.value)} />
+        <input className={INPUT} aria-label="Category" list={CATEGORY_LIST_ID} placeholder="Category" value={category} onChange={(event) => setCategory(event.target.value)} maxLength={40} />
         <input className={INPUT} aria-label="Price" inputMode="decimal" placeholder="Price" value={price} onChange={(event) => setPrice(event.target.value)} />
         <button type="submit" className={BUTTON_PRIMARY} disabled={busy}>
           <Icon name="plus" size={16} />
@@ -407,6 +454,9 @@ function AddForm({ onAdded }: { onAdded: (purchase: Purchase) => void }) {
 export function PurchasesClient() {
   const [purchases, setPurchases] = useState<Purchase[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [stageFilter, setStageFilter] = useState<StageFilter>('all');
+  // null shows every category; NO_CATEGORY shows the items that have none
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const offerUndo = useUndo();
   const today = todayLocal();
 
@@ -424,15 +474,38 @@ export function PurchasesClient() {
     };
   }, []);
 
+  // Counts follow the stage filter, so each chip says how many it would show
+  const categoryCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const purchase of purchases ?? []) {
+      if (!STAGES_FOR_FILTER[stageFilter].includes(stageOf(purchase, today))) continue;
+      const key = purchase.category ?? NO_CATEGORY;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [purchases, stageFilter, today]);
+
+  const categories = useMemo(
+    () => [...new Set((purchases ?? []).map((purchase) => purchase.category).filter((category): category is string => category !== null))].sort((a, b) => a.localeCompare(b)),
+    [purchases],
+  );
+
   const grouped = useMemo(() => {
     const groups: Record<Stage, Purchase[]> = { ready: [], want: [], bought: [], reviewed: [] };
-    for (const purchase of purchases ?? []) groups[stageOf(purchase, today)].push(purchase);
+    for (const purchase of purchases ?? []) {
+      if (categoryFilter !== null && (purchase.category ?? NO_CATEGORY) !== categoryFilter) continue;
+      groups[stageOf(purchase, today)].push(purchase);
+    }
     // The longest-waiting review first; the latest buy and the latest review first elsewhere
     groups.ready.sort((a, b) => (a.bought_on ?? '').localeCompare(b.bought_on ?? ''));
     groups.bought.sort((a, b) => (b.bought_on ?? '').localeCompare(a.bought_on ?? ''));
     groups.reviewed.sort((a, b) => (b.reviewed_at ?? '').localeCompare(a.reviewed_at ?? ''));
     return groups;
-  }, [purchases, today]);
+  }, [purchases, today, categoryFilter]);
+
+  const visibleStages = STAGES_FOR_FILTER[stageFilter];
+  const shownCount = visibleStages.reduce((total, stage) => total + grouped[stage].length, 0);
+  const totalInStage = [...categoryCounts.values()].reduce((total, count) => total + count, 0);
 
   const worthCount = grouped.reviewed.filter((purchase) => purchase.worth_it === 1).length;
   const judgedCount = grouped.reviewed.filter((purchase) => purchase.worth_it !== null).length;
@@ -460,14 +533,54 @@ export function PurchasesClient() {
           <p className="text-muted-foreground">Keep what you want to buy, then look back on whether it was worth it.</p>
         </div>
 
-        <AddForm onAdded={(purchase) => setPurchases((current) => [purchase, ...(current ?? [])])} />
+        <CategorySuggestions categories={categories} />
+        <AddForm
+          key={categoryFilter ?? 'all'}
+          defaultCategory={categoryFilter ?? ''}
+          onAdded={(purchase) => setPurchases((current) => [purchase, ...(current ?? [])])}
+        />
+
+        {purchases !== null && purchases.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
+              {STAGE_FILTERS.map(({ value, label }) => (
+                <button key={value} type="button" aria-pressed={stageFilter === value} className={chip(stageFilter === value)} onClick={() => setStageFilter(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            {categoryCounts.size > 1 || categoryFilter !== null ? (
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Category">
+                <button type="button" aria-pressed={categoryFilter === null} className={chip(categoryFilter === null)} onClick={() => setCategoryFilter(null)}>
+                  All categories <span className="opacity-60">{totalInStage}</span>
+                </button>
+                {[...categories, NO_CATEGORY]
+                  // An empty chip only adds noise, unless it is the one selected
+                  .filter((category) => (categoryCounts.get(category) ?? 0) > 0 || categoryFilter === category)
+                  .map((category) => (
+                    <button
+                      key={category || 'none'}
+                      type="button"
+                      aria-pressed={categoryFilter === category}
+                      className={chip(categoryFilter === category)}
+                      onClick={() => setCategoryFilter(categoryFilter === category ? null : category)}
+                    >
+                      {category || 'No category'} <span className="opacity-60">{categoryCounts.get(category) ?? 0}</span>
+                    </button>
+                  ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         {error ? <p className="text-sm text-danger">{error}</p> : null}
 
         {purchases !== null && purchases.length === 0 ? <p className="text-sm text-muted-foreground">Nothing here yet. Add the first thing you have your eye on.</p> : null}
 
+        {purchases !== null && purchases.length > 0 && shownCount === 0 ? <p className="text-sm text-muted-foreground">Nothing matches these filters.</p> : null}
+
         {SECTIONS.map(({ stage, title, hint }) =>
-          grouped[stage].length > 0 ? (
+          visibleStages.includes(stage) && grouped[stage].length > 0 ? (
             <section key={stage} className="flex flex-col gap-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className={LABEL}>

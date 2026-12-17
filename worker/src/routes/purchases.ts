@@ -10,6 +10,7 @@ export const purchaseRoutes = new Hono<{ Bindings: Env }>();
 const FIELDS: Record<string, Field> = {
 	title: { type: 'text', max: 200, required: true },
 	url: { type: 'text', max: 2000 },
+	category: { type: 'text', max: 40 },
 	price_cents: { type: 'cents' },
 	paid_cents: { type: 'cents' },
 	bought_on: { type: 'date' },

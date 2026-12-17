@@ -284,6 +284,10 @@ function SettingsMenu({
               {theme === 'dark' ? 'Light mode' : 'Dark mode'}
             </button>
           ) : null}
+          <Link href="/settings/" className={item} onClick={() => setOpen(false)}>
+            <Icon name="calendar" size={16} />
+            Calendar feed
+          </Link>
           <button
             type="button"
             className={item}

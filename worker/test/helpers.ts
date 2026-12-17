@@ -66,6 +66,7 @@ export async function resetDatabase(): Promise<void> {
 		env.DB.prepare('DELETE FROM contacts'),
 		env.DB.prepare('DELETE FROM projects'),
 		env.DB.prepare('DELETE FROM access_failures'),
+		env.DB.prepare('DELETE FROM calendar_feed'),
 	]);
 }
 

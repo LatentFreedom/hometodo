@@ -5,6 +5,7 @@ export interface PurchaseRow {
 	id: string;
 	title: string;
 	url: string | null;
+	category: string | null;
 	image_url: string | null;
 	price_cents: number | null;
 	paid_cents: number | null;
@@ -19,7 +20,7 @@ export interface PurchaseRow {
 }
 
 /** Columns a caller may set. image_url and reviewed_at are the Worker's to fill. */
-export const PURCHASE_COLUMNS = ['title', 'url', 'price_cents', 'paid_cents', 'bought_on', 'rating', 'worth_it', 'review'] as const;
+export const PURCHASE_COLUMNS = ['title', 'url', 'category', 'price_cents', 'paid_cents', 'bought_on', 'rating', 'worth_it', 'review'] as const;
 
 /** One page: a wish list stays small. Newest first, so a fresh idea is at the top. */
 export async function listPurchases(db: D1Database): Promise<PurchaseRow[]> {

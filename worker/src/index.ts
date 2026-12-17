@@ -4,6 +4,7 @@ import { adminGate } from './middleware/admin-gate';
 import { HttpError } from './lib/http';
 import { cors } from './middleware/cors';
 import { accessRoutes } from './routes/access';
+import { CALENDAR_FEED_PATH, calendarFeedRoutes, calendarSettingsRoutes } from './routes/calendar';
 import { contactRoutes } from './routes/contacts';
 import { goalRoutes } from './routes/goals';
 import { healthRoutes } from './routes/health';
@@ -28,6 +29,9 @@ const app = new Hono<{ Bindings: Env }>();
 app.use('*', cors);
 app.use(`${API_BASE_PATH}/*`, adminGate);
 
+// Outside API_BASE_PATH, so outside the gate: the key in the address is the credential
+app.route(CALENDAR_FEED_PATH, calendarFeedRoutes);
+
 app.route(`${API_BASE_PATH}/health`, healthRoutes);
 app.route(`${API_BASE_PATH}/access`, accessRoutes);
 app.route(`${API_BASE_PATH}/projects`, projectRoutes);
@@ -36,6 +40,7 @@ app.route(`${API_BASE_PATH}/contacts`, contactRoutes);
 app.route(`${API_BASE_PATH}/places`, placeRoutes);
 app.route(`${API_BASE_PATH}/purchases`, purchaseRoutes);
 app.route(`${API_BASE_PATH}/goals`, goalRoutes);
+app.route(`${API_BASE_PATH}/calendar-feed`, calendarSettingsRoutes);
 app.route(`${API_BASE_PATH}/summary`, summaryRoutes);
 
 app.notFound((c) => c.json({ error: 'NOT_FOUND', message: 'Endpoint not found' }, 404));

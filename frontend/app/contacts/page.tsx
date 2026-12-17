@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ApiError, createContact, fetchContacts, updateContact, type Contact, type ContactInput } from '../../lib/api';
+import { ApiError, countContactTodos, createContact, deleteContact, fetchContacts, updateContact, type Contact, type ContactInput } from '../../lib/api';
 import { Icon } from '../../components/icons';
 import { BUTTON_PRIMARY, BUTTON_QUIET, BUTTON_SECONDARY, CARD, DISPLAY_H1, INPUT, LABEL } from '../../components/ui';
 
@@ -12,11 +12,13 @@ function ContactForm({
   busy,
   onSubmit,
   onCancel,
+  onDelete,
 }: {
   initial: ContactInput;
   busy: boolean;
   onSubmit: (input: ContactInput) => void;
   onCancel?: () => void;
+  onDelete?: () => void;
 }) {
   const [form, setForm] = useState<ContactInput>(initial);
 
@@ -84,15 +86,37 @@ function ContactForm({
             Cancel
           </button>
         ) : null}
+        {onDelete ? (
+          <button type="button" className={`${BUTTON_QUIET} ml-auto hover:text-danger`} onClick={onDelete} disabled={busy}>
+            Delete
+          </button>
+        ) : null}
       </div>
     </form>
   );
 }
 
-function ContactRow({ contact, onSaved }: { contact: Contact; onSaved: (contact: Contact) => void }) {
+function ContactRow({ contact, onSaved, onDeleted }: { contact: Contact; onSaved: (contact: Contact) => void; onDeleted: (id: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      const { count, more } = await countContactTodos(contact.id);
+      const linked = more ? `${count}+ todos` : count === 1 ? '1 todo' : `${count} todos`;
+      const message = count === 0 ? `Delete ${contact.name}? No todos name this contact.` : `Delete ${contact.name}? ${linked} will lose the link to this contact. The todos stay.`;
+      if (!window.confirm(message)) return;
+      await deleteContact(contact.id);
+      onDeleted(contact.id);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete the contact.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (editing) {
     return (
@@ -101,6 +125,7 @@ function ContactRow({ contact, onSaved }: { contact: Contact; onSaved: (contact:
           initial={{ name: contact.name, role: contact.role ?? '', phone: contact.phone ?? '', email: contact.email ?? '', notes: contact.notes ?? '' }}
           busy={busy}
           onCancel={() => setEditing(false)}
+          onDelete={() => void remove()}
           onSubmit={async (input) => {
             setBusy(true);
             setError(null);
@@ -186,6 +211,10 @@ export default function ContactsPage() {
     };
   }, []);
 
+  const onDeleted = useCallback((id: string) => {
+    setContacts((current) => (current ?? []).filter((existing) => existing.id !== id));
+  }, []);
+
   const onSaved = useCallback((contact: Contact) => {
     setContacts((current) => (current ?? []).map((existing) => (existing.id === contact.id ? contact : existing)));
   }, []);
@@ -237,7 +266,7 @@ export default function ContactsPage() {
         {contacts !== null && contacts.length > 0 ? (
           <ul className={CARD}>
             {contacts.map((contact) => (
-              <ContactRow key={contact.id} contact={contact} onSaved={onSaved} />
+              <ContactRow key={contact.id} contact={contact} onSaved={onSaved} onDeleted={onDeleted} />
             ))}
           </ul>
         ) : null}
